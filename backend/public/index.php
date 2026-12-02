@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Controllers\AuthController;
+use App\Controllers\CheckoutController;
+use App\Controllers\OrderController;
 use App\Controllers\ProductController;
 use App\Controllers\SearchController;
 use App\Database;
@@ -55,6 +57,11 @@ $app->post('/api/auth/register', [AuthController::class, 'register']);
 $app->post('/api/auth/login', [AuthController::class, 'login']);
 $app->get('/api/auth/me', [AuthController::class, 'me'])->add(new JwtMiddleware());
 
-// TODO (together): checkout, homepage blocks
+// Signed-in only
+$app->post('/api/checkout', [CheckoutController::class, 'checkout'])->add(new JwtMiddleware());
+$app->get('/api/orders', [OrderController::class, 'list'])->add(new JwtMiddleware());
+$app->get('/api/orders/{id}', [OrderController::class, 'show'])->add(new JwtMiddleware());
+
+// TODO (together): homepage blocks
 
 $app->run();
