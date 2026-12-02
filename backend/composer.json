@@ -1,6 +1,6 @@
 {
     "name": "kimasitas/eneba-api",
-    "description": "Marketplace REST API (Slim 4 + PostgreSQL)",
+    "description": "Marketplace REST API (Slim 4 + MySQL)",
     "type": "project",
     "require": {
         "php": ">=8.2",
