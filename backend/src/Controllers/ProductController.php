@@ -30,7 +30,7 @@ final class ProductController
      * Products with no purchasable offer don't appear (inner join) - the store only lists
      * things you can buy.
      */
-    private const PRICE_SUBQUERY = <<<SQL
+    public const PRICE_SUBQUERY = <<<SQL
         SELECT o.product_id,
                MIN(o.price_cents)          AS min_price,
                COUNT(*)                    AS offer_count,
@@ -74,17 +74,7 @@ final class ProductController
         $stmt->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);
         $stmt->execute();
 
-        $items = array_map(static fn (array $r) => [
-            'id'             => (int) $r['id'],
-            'slug'           => $r['slug'],
-            'name'           => $r['name'],
-            'platform'       => $r['platform'],
-            'region'         => $r['region'],
-            'coverUrl'       => $r['cover_url'],
-            'priceCents'     => (int) $r['min_price'],
-            'originalCents'  => $r['original_price'] !== null ? (int) $r['original_price'] : null,
-            'offerCount'     => (int) $r['offer_count'],
-        ], $stmt->fetchAll());
+        $items = array_map([self::class, 'toCard'], $stmt->fetchAll());
 
         return $this->json($response, [
             'items'      => $items,
@@ -93,6 +83,22 @@ final class ProductController
             'perPage'    => $perPage,
             'totalPages' => (int) ceil($total / $perPage),
         ]);
+    }
+
+    /** One DB row -> the JSON shape of a product card. Shared with search. */
+    public static function toCard(array $r): array
+    {
+        return [
+            'id'            => (int) $r['id'],
+            'slug'          => $r['slug'],
+            'name'          => $r['name'],
+            'platform'      => $r['platform'],
+            'region'        => $r['region'],
+            'coverUrl'      => $r['cover_url'],
+            'priceCents'    => (int) $r['min_price'],
+            'originalCents' => $r['original_price'] !== null ? (int) $r['original_price'] : null,
+            'offerCount'    => (int) $r['offer_count'],
+        ];
     }
 
     /** Builds the WHERE clause. Values are always bound as parameters, never concatenated. */

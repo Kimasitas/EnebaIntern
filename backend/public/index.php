@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\ProductController;
+use App\Controllers\SearchController;
 use App\Database;
 use App\Middleware\CorsMiddleware;
 use Dotenv\Dotenv;
@@ -45,7 +46,8 @@ $app->get('/api/health', function ($request, $response) {
 $app->options('/{routes:.+}', fn ($request, $response) => $response);
 
 $app->get('/api/products', [ProductController::class, 'list']);
+$app->get('/api/search', [SearchController::class, 'search']);
 
-// TODO (together): search, product page + offers, auth, checkout
+// TODO (together): product page + offers, auth, checkout
 
 $app->run();
