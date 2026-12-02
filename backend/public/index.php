@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Controllers\AuthController;
 use App\Controllers\ProductController;
 use App\Controllers\SearchController;
 use App\Database;
 use App\Middleware\CorsMiddleware;
+use App\Middleware\JwtMiddleware;
 use Dotenv\Dotenv;
 use Slim\Factory\AppFactory;
 
@@ -49,6 +51,10 @@ $app->get('/api/products', [ProductController::class, 'list']);
 $app->get('/api/products/{slug}', [ProductController::class, 'show']);
 $app->get('/api/search', [SearchController::class, 'search']);
 
-// TODO (together): product page + offers, auth, checkout
+$app->post('/api/auth/register', [AuthController::class, 'register']);
+$app->post('/api/auth/login', [AuthController::class, 'login']);
+$app->get('/api/auth/me', [AuthController::class, 'me'])->add(new JwtMiddleware());
+
+// TODO (together): checkout, homepage blocks
 
 $app->run();
