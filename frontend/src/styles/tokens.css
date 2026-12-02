@@ -1,0 +1,33 @@
+/*
+ * Design tokens. The values were measured from screenshots of the reference site (dominant and
+ * sampled pixel colours), not guessed. Components use these variables and never raw hex values,
+ * so the whole look can be adjusted from this one file.
+ */
+:root {
+  /* Surfaces, from the page background down to the darkest card */
+  --bg:          #4618ac;   /* page background (also the site's theme-color) */
+  --bg-raised:   #5825cc;   /* filter headers, buy box */
+  --bg-input:    #461ea3;   /* filter panels and inputs */
+  --bg-dark:     #341281;   /* nav bar, cart panels */
+  --bg-row:      #311178;   /* offer rows */
+  --bg-card:     #1f0a4d;   /* product cards, modals */
+
+  /* Accents */
+  --yellow:      #fad318;   /* primary call to action */
+  --mint:        #63e3c2;   /* cashback badge */
+  --green:       #84e916;   /* cashback text */
+  --step-green:  #23c299;   /* active checkout step */
+  --pink:        #e76a8c;   /* region label */
+  --danger:      #d12253;   /* promo pill, errors */
+
+  --text:        #ffffff;
+  --text-muted:  rgba(255, 255, 255, 0.7);
+  --text-dim:    rgba(255, 255, 255, 0.5);
+  --line:        rgba(255, 255, 255, 0.18);
+
+  --font: 'Metropolis', Arial, Helvetica, sans-serif;
+
+  --radius:      2px;       /* the reference uses almost square corners */
+  --container:   1240px;
+  --gutter:      20px;
+}

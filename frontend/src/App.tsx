@@ -1,0 +1,25 @@
+import { Route, Routes } from 'react-router-dom';
+import Layout from './components/Layout';
+import RequireAuth from './components/RequireAuth';
+import Stub from './pages/Stub';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Stub title="Home" />} />
+        <Route path="store" element={<Stub title="Store" />} />
+        <Route path="p/:slug" element={<Stub title="Product" />} />
+        <Route path="cart" element={<Stub title="Cart" />} />
+        <Route path="login" element={<Stub title="Sign in" />} />
+        <Route path="register" element={<Stub title="Create account" />} />
+
+        {/* Signed-in only */}
+        <Route path="checkout" element={<RequireAuth><Stub title="Checkout" /></RequireAuth>} />
+        <Route path="orders" element={<RequireAuth><Stub title="Your orders" /></RequireAuth>} />
+
+        <Route path="*" element={<Stub title="Page not found" />} />
+      </Route>
+    </Routes>
+  );
+}
