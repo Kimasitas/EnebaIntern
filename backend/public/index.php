@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\ProductController;
 use App\Database;
 use App\Middleware\CorsMiddleware;
 use Dotenv\Dotenv;
@@ -43,6 +44,8 @@ $app->get('/api/health', function ($request, $response) {
 // CORS preflight for any route
 $app->options('/{routes:.+}', fn ($request, $response) => $response);
 
-// TODO (together): products, search, offers, auth, cart, checkout
+$app->get('/api/products', [ProductController::class, 'list']);
+
+// TODO (together): search, product page + offers, auth, checkout
 
 $app->run();
