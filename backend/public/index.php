@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Database;
+use App\Middleware\CorsMiddleware;
+use Dotenv\Dotenv;
+use Slim\Factory\AppFactory;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+// Load .env locally; in production (Render) real env vars are used instead.
+if (file_exists(__DIR__ . '/../.env')) {
+    Dotenv::createImmutable(__DIR__ . '/..')->safeLoad();
+}
+
+$app = AppFactory::create();
+
+$app->addBodyParsingMiddleware();   // parses JSON request bodies into $request->getParsedBody()
+$app->addRoutingMiddleware();
+$app->add(new CorsMiddleware());    // added after routing so it also wraps error responses
+$app->addErrorMiddleware(
+    ($_ENV['APP_ENV'] ?? 'production') !== 'production',
+    true,
+    true
+);
+
+// --- Routes -----------------------------------------------------------------
+
+$app->get('/api/health', function ($request, $response) {
+    $dbOk = false;
+    try {
+        Database::pdo()->query('SELECT 1');
+        $dbOk = true;
+    } catch (\Throwable $e) {
+        // leave $dbOk = false; the health endpoint must never throw
+    }
+
+    $response->getBody()->write(json_encode(['status' => 'ok', 'db' => $dbOk]));
+    return $response->withHeader('Content-Type', 'application/json');
+});
+
+// CORS preflight for any route
+$app->options('/{routes:.+}', fn ($request, $response) => $response);
+
+// TODO (together): products, search, offers, auth, cart, checkout
+
+$app->run();
