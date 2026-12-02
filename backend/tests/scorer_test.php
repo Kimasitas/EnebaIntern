@@ -53,6 +53,7 @@ check('every query word must match: "elden mario"', safe('elden mario', 'Elden R
 check('tolerance is not too loose: "zelda"',        safe('zelda', 'Elden Ring') === null);
 check('tolerance is not too loose: "dark"',         safe('dark', 'Dead Space') === null);
 check('tolerance is not too loose: "halo"',         safe('halo', 'Hades') === null);
+check('query with no letters or digits matches nothing', safe('!!', 'Elden Ring') === null);
 
 echo PHP_EOL . ($failures === 0 ? 'All tests passed.' : "$failures test(s) failed.") . PHP_EOL;
 exit($failures === 0 ? 0 : 1);
