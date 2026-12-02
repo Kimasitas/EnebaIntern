@@ -31,15 +31,22 @@ final class ProductController
      * things you can buy.
      */
     public const PRICE_SUBQUERY = <<<SQL
-        SELECT o.product_id,
-               MIN(o.price_cents)          AS min_price,
-               COUNT(*)                    AS offer_count,
-               MAX(o.original_price_cents) AS original_price
-        FROM offers o
-        WHERE EXISTS (
-            SELECT 1 FROM `keys` k WHERE k.offer_id = o.id AND k.status = 'available'
-        )
-        GROUP BY o.product_id
+        SELECT t.product_id,
+               t.price_cents          AS min_price,
+               t.original_price_cents AS original_price,
+               t.offer_count
+        FROM (
+            SELECT o.product_id,
+                   o.price_cents,
+                   o.original_price_cents,
+                   COUNT(*)     OVER (PARTITION BY o.product_id)                          AS offer_count,
+                   ROW_NUMBER() OVER (PARTITION BY o.product_id ORDER BY o.price_cents, o.id) AS rn
+            FROM offers o
+            WHERE EXISTS (
+                SELECT 1 FROM `keys` k WHERE k.offer_id = o.id AND k.status = 'available'
+            )
+        ) t
+        WHERE t.rn = 1
     SQL;
 
     /** GET /api/products?platform=PC,Xbox&region=Europe&min_price=10&max_price=40&sort=price_asc&page=1 */
