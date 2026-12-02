@@ -46,6 +46,7 @@ $app->get('/api/health', function ($request, $response) {
 $app->options('/{routes:.+}', fn ($request, $response) => $response);
 
 $app->get('/api/products', [ProductController::class, 'list']);
+$app->get('/api/products/{slug}', [ProductController::class, 'show']);
 $app->get('/api/search', [SearchController::class, 'search']);
 
 // TODO (together): product page + offers, auth, checkout

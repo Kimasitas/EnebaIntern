@@ -92,6 +92,68 @@ final class ProductController
         ]);
     }
 
+    /** The in-stock offers of one product, cheapest first (an offer with 0 unsold keys drops out of the join). */
+    private const OFFERS_SQL = <<<SQL
+        SELECT o.id, o.price_cents, o.original_price_cents,
+               s.name AS seller_name, s.rating AS seller_rating,
+               COUNT(k.id) AS keys_left
+        FROM offers o
+        JOIN sellers s ON s.id = o.seller_id
+        JOIN `keys` k  ON k.offer_id = o.id AND k.status = 'available'
+        WHERE o.product_id = :product_id
+        GROUP BY
+            o.id,
+            o.price_cents,
+            o.original_price_cents,
+            s.name,
+            s.rating
+        ORDER BY o.price_cents ASC
+    SQL;
+
+    /** GET /api/products/{slug} - the product page: details + every in-stock seller offer. */
+    public function show(Request $request, Response $response, array $args): Response
+    {
+        $pdo = Database::pdo();
+
+        // Query 1: the product itself. Its fields are the same for every offer, so fetch them once.
+        $stmt = $pdo->prepare(
+            'SELECT id, slug, name, description, platform, region, cover_url
+             FROM products WHERE slug = :slug'
+        );
+        $stmt->execute([':slug' => $args['slug']]);
+        $p = $stmt->fetch();
+
+        if (!$p) {
+            return $this->json($response->withStatus(404), ['error' => 'Product not found']);
+        }
+
+        // Query 2: the offers. Zero in-stock offers is fine - the page shows "no offers".
+        $stmt = $pdo->prepare(self::OFFERS_SQL);
+        $stmt->execute([':product_id' => $p['id']]);
+
+        $offers = array_map(static fn (array $o) => [
+            'id'           => (int) $o['id'],
+            'sellerName'   => $o['seller_name'],
+            'sellerRating' => (float) $o['seller_rating'],
+            'priceCents'   => (int) $o['price_cents'],
+            'originalCents' => $o['original_price_cents'] !== null ? (int) $o['original_price_cents'] : null,
+            'keysLeft'     => (int) $o['keys_left'],
+        ], $stmt->fetchAll());
+
+        return $this->json($response, [
+            'product' => [
+                'id'          => (int) $p['id'],
+                'slug'        => $p['slug'],
+                'name'        => $p['name'],
+                'description' => $p['description'],
+                'platform'    => $p['platform'],
+                'region'      => $p['region'],
+                'coverUrl'    => $p['cover_url'],
+            ],
+            'offers' => $offers,
+        ]);
+    }
+
     /** One DB row -> the JSON shape of a product card. Shared with search. */
     public static function toCard(array $r): array
     {
