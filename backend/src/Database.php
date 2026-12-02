@@ -13,19 +13,22 @@ final class Database
     /** One shared PDO connection per request. */
     public static function pdo(): PDO
     {
-        if (self::$pdo === null) {
-            self::$pdo = new PDO(
-                self::dsnFromEnv(),
-                self::envUser(),
-                self::envPass(),
-                [
-                    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                    PDO::ATTR_EMULATE_PREPARES   => false,
-                ]
-            );
-        }
-        return self::$pdo;
+        return self::$pdo ??= self::newConnection();
+    }
+
+    /** A brand-new, separate connection (used by tests that need two buyers at once). */
+    public static function newConnection(): PDO
+    {
+        return new PDO(
+            self::dsnFromEnv(),
+            self::envUser(),
+            self::envPass(),
+            [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]
+        );
     }
 
     // Managed MySQL providers hand out one URL:
