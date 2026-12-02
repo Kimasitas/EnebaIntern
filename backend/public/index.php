@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\CheckoutController;
+use App\Controllers\HomeController;
 use App\Controllers\OrderController;
 use App\Controllers\ProductController;
 use App\Controllers\SearchController;
@@ -62,6 +63,11 @@ $app->post('/api/checkout', [CheckoutController::class, 'checkout'])->add(new Jw
 $app->get('/api/orders', [OrderController::class, 'list'])->add(new JwtMiddleware());
 $app->get('/api/orders/{id}', [OrderController::class, 'show'])->add(new JwtMiddleware());
 
-// TODO (together): homepage blocks
+// Homepage: one layout endpoint + one content endpoint per block
+$app->get('/api/home', [HomeController::class, 'layout']);
+$app->get('/api/home/banners', [HomeController::class, 'banners']);
+$app->get('/api/home/best-sellers', [HomeController::class, 'bestSellers']);
+$app->get('/api/home/deals', [HomeController::class, 'deals']);
+$app->get('/api/home/new-releases', [HomeController::class, 'newReleases']);
 
 $app->run();

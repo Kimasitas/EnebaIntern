@@ -32,6 +32,13 @@ BANNERS = [
     ("Best Sellers", "What everyone is playing right now", "/store?sort=popular", 2),
 ]
 
+HOME_BLOCKS = [
+    ("banner_carousel", "", "/api/home/banners", 0),
+    ("product_row", "Best sellers", "/api/home/best-sellers", 1),
+    ("product_row", "Hot deals", "/api/home/deals", 2),
+    ("product_row", "New arrivals", "/api/home/new-releases", 3),
+]
+
 
 def q(s):
     return "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
@@ -98,6 +105,10 @@ out.append(",\n".join(offer_rows) + ";")
 out.append("")
 out.append("INSERT INTO `keys` (offer_id, key_value) VALUES")
 out.append(",\n".join(key_rows) + ";")
+out.append("")
+
+out.append("INSERT INTO home_blocks (type, title, endpoint, position, active) VALUES")
+out.append(",\n".join(f"  ({q(t)}, {q(ti)}, {q(e)}, {po}, 1)" for t, ti, e, po in HOME_BLOCKS) + ";")
 out.append("")
 
 with open(sys.argv[1], "w", encoding="utf-8") as f:

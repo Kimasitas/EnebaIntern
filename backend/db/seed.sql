@@ -1726,3 +1726,9 @@ INSERT INTO `keys` (offer_id, key_value) VALUES
   (274, 'PX4Y9-W5U7Y-AFVUY'),
   (274, '73Y3Q-ERDET-47AGT'),
   (274, 'YHQV4-6SN9L-WREEN');
+
+INSERT INTO home_blocks (type, title, endpoint, position, active) VALUES
+  ('banner_carousel', '', '/api/home/banners', 0, 1),
+  ('product_row', 'Best sellers', '/api/home/best-sellers', 1, 1),
+  ('product_row', 'Hot deals', '/api/home/deals', 2, 1),
+  ('product_row', 'New arrivals', '/api/home/new-releases', 3, 1);
