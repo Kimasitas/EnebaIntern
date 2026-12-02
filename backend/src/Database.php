@@ -28,8 +28,8 @@ final class Database
         return self::$pdo;
     }
 
-    // Managed Postgres (Neon, Render) hands out one URL:
-    // postgres://user:pass@host/dbname?sslmode=require
+    // Managed MySQL providers hand out one URL:
+    // mysql://user:pass@host:3306/dbname
     private static function parts(): array
     {
         $url = $_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL');
@@ -42,19 +42,12 @@ final class Database
     private static function dsnFromEnv(): string
     {
         $p = self::parts();
-        $dsn = sprintf(
-            'pgsql:host=%s;port=%d;dbname=%s',
+        return sprintf(
+            'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
             $p['host'],
-            $p['port'] ?? 5432,
+            $p['port'] ?? 3306,
             ltrim($p['path'] ?? '', '/')
         );
-        if (!empty($p['query'])) {
-            parse_str($p['query'], $q);
-            if (!empty($q['sslmode'])) {
-                $dsn .= ';sslmode=' . $q['sslmode'];
-            }
-        }
-        return $dsn;
     }
 
     private static function envUser(): string

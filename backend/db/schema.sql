@@ -1,85 +1,88 @@
--- Marketplace schema (PostgreSQL). Prices are integer cents to avoid float rounding.
-
-CREATE EXTENSION IF NOT EXISTS pg_trgm;   -- typo-tolerant / partial-name search
+-- Marketplace schema (MySQL 8+). Prices are integer cents to avoid float rounding.
+-- InnoDB + utf8mb4 so foreign keys, transactions and row locks (SKIP LOCKED) work.
 
 CREATE TABLE users (
-    id            BIGSERIAL PRIMARY KEY,
-    email         TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+    id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    email         VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE sellers (
-    id     BIGSERIAL PRIMARY KEY,
-    name   TEXT NOT NULL,
-    rating NUMERIC(2,1) NOT NULL DEFAULT 5.0
-);
+    id     BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name   VARCHAR(120) NOT NULL,
+    rating DECIMAL(2,1) NOT NULL DEFAULT 5.0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- A product = one game on one platform in one region.
 CREATE TABLE products (
-    id           BIGSERIAL PRIMARY KEY,
-    slug         TEXT NOT NULL UNIQUE,
-    name         TEXT NOT NULL,
-    description  TEXT NOT NULL DEFAULT '',
-    platform     TEXT NOT NULL,            -- e.g. 'PC', 'PlayStation', 'Xbox', 'Nintendo'
-    region       TEXT NOT NULL,            -- e.g. 'Global', 'Europe', 'North America'
-    cover_url    TEXT,
-    sales_count  INTEGER NOT NULL DEFAULT 0,   -- drives "best sellers"
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX products_platform_idx ON products (platform);
-CREATE INDEX products_region_idx   ON products (region);
-CREATE INDEX products_name_trgm    ON products USING gin (name gin_trgm_ops);
+    id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug         VARCHAR(191) NOT NULL UNIQUE,
+    name         VARCHAR(255) NOT NULL,
+    description  TEXT NOT NULL,
+    platform     VARCHAR(40) NOT NULL,         -- e.g. 'PC', 'PlayStation', 'Xbox', 'Nintendo'
+    region       VARCHAR(40) NOT NULL,         -- e.g. 'Global', 'Europe', 'North America'
+    cover_url    VARCHAR(500),
+    sales_count  INT NOT NULL DEFAULT 0,       -- drives "best sellers"
+    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX products_platform_idx (platform),
+    INDEX products_region_idx (region),
+    INDEX products_sales_idx (sales_count),
+    FULLTEXT INDEX products_name_ft (name)     -- word / prefix matching; typos are handled in PHP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- One seller's listing of one product.
 CREATE TABLE offers (
-    id                  BIGSERIAL PRIMARY KEY,
-    product_id          BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    seller_id           BIGINT NOT NULL REFERENCES sellers(id),
-    price_cents         INTEGER NOT NULL CHECK (price_cents > 0),
-    original_price_cents INTEGER,          -- set when discounted; drives "deals"
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX offers_product_price_idx ON offers (product_id, price_cents);
+    id                   BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id           BIGINT UNSIGNED NOT NULL,
+    seller_id            BIGINT UNSIGNED NOT NULL,
+    price_cents          INT UNSIGNED NOT NULL CHECK (price_cents > 0),
+    original_price_cents INT UNSIGNED NULL,    -- set when discounted; drives "deals"
+    created_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX offers_product_price_idx (product_id, price_cents),
+    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    FOREIGN KEY (seller_id)  REFERENCES sellers(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- The stock: one row per sellable digital key.
-CREATE TABLE keys (
-    id         BIGSERIAL PRIMARY KEY,
-    offer_id   BIGINT NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
-    key_value  TEXT NOT NULL,
-    status     TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'sold')),
-    sold_at    TIMESTAMPTZ
-);
-
--- Partial index: only available keys, so the claim query stays fast as sold keys pile up.
-CREATE INDEX keys_available_idx ON keys (offer_id) WHERE status = 'available';
+CREATE TABLE `keys` (
+    id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    offer_id   BIGINT UNSIGNED NOT NULL,
+    key_value  VARCHAR(255) NOT NULL,
+    status     ENUM('available', 'sold') NOT NULL DEFAULT 'available',
+    sold_at    TIMESTAMP NULL,
+    -- MySQL has no partial indexes; (offer_id, status) lets the claim query seek straight to available rows.
+    INDEX keys_offer_status_idx (offer_id, status),
+    FOREIGN KEY (offer_id) REFERENCES offers(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE orders (
-    id          BIGSERIAL PRIMARY KEY,
-    user_id     BIGINT NOT NULL REFERENCES users(id),
-    total_cents INTEGER NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT UNSIGNED NOT NULL,
+    total_cents INT UNSIGNED NOT NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX orders_user_idx (user_id, created_at),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE order_items (
-    id          BIGSERIAL PRIMARY KEY,
-    order_id    BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    offer_id    BIGINT NOT NULL REFERENCES offers(id),
-    key_id      BIGINT NOT NULL UNIQUE REFERENCES keys(id),   -- UNIQUE: a key can never be delivered twice
-    price_cents INTEGER NOT NULL      -- price paid, frozen at purchase time
-);
-
-CREATE INDEX orders_user_idx ON orders (user_id, created_at DESC);
+    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id    BIGINT UNSIGNED NOT NULL,
+    offer_id    BIGINT UNSIGNED NOT NULL,
+    key_id      BIGINT UNSIGNED NOT NULL UNIQUE,   -- UNIQUE: a key can never be delivered twice
+    price_cents INT UNSIGNED NOT NULL,             -- price paid, frozen at purchase time
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (offer_id) REFERENCES offers(id),
+    FOREIGN KEY (key_id)   REFERENCES `keys`(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Homepage banner block (the one block with hand-authored content).
 CREATE TABLE banners (
-    id         BIGSERIAL PRIMARY KEY,
-    title      TEXT NOT NULL,
-    subtitle   TEXT,
-    image_url  TEXT,
-    link_url   TEXT NOT NULL,
-    position   INTEGER NOT NULL DEFAULT 0,
-    active     BOOLEAN NOT NULL DEFAULT true
-);
+    id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    title      VARCHAR(200) NOT NULL,
+    subtitle   VARCHAR(300),
+    image_url  VARCHAR(500),
+    link_url   VARCHAR(500) NOT NULL,
+    position   INT NOT NULL DEFAULT 0,
+    active     TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
