@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Checkout\CheckoutException;
+use App\Checkout\KeyClaimer;
 use App\Checkout\PaymentGateway;
 use App\Database;
 use App\Http\Http;
-use PDO;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -23,7 +23,7 @@ final class CheckoutController
      *   "expectedTotalCents": 4574 }      <- optional: the total the buyer saw
      *
      * Sequence, all inside ONE database transaction:
-     *   1. claim the keys  (SELECT ... FOR UPDATE SKIP LOCKED, then mark them sold)
+     *   1. claim the keys  (one atomic UPDATE marks them sold - see KeyClaimer)
      *   2. charge the card (simulated)
      *   3. write the order
      *   4. COMMIT  <- only now do the keys become the buyer's; any failure before this ROLLS BACK,
@@ -50,6 +50,7 @@ final class CheckoutController
         try {
             $lines = [];   // one entry per key bought
             $total = 0;
+            $token = bin2hex(random_bytes(16));   // stamps every key this checkout claims
 
             // $items is sorted by offer id, so every concurrent checkout locks in the same order.
             foreach ($items as $offerId => $quantity) {
@@ -62,31 +63,17 @@ final class CheckoutController
                 }
                 $price = (int) $price;
 
-                // The claim. FOR UPDATE locks the rows; SKIP LOCKED passes over keys another
-                // buyer's transaction already holds, so two buyers never get the same key.
-                $stmt = $pdo->prepare(
-                    "SELECT id, key_value FROM `keys`
-                     WHERE offer_id = :offer AND status = 'available'
-                     ORDER BY id LIMIT :qty FOR UPDATE SKIP LOCKED"
-                );
-                $stmt->bindValue(':offer', $offerId, PDO::PARAM_INT);
-                $stmt->bindValue(':qty', $quantity, PDO::PARAM_INT);
-                $stmt->execute();
-                $keys = $stmt->fetchAll();
+                // The claim: one atomic UPDATE (see KeyClaimer). Fewer keys than asked for means
+                // there isn't enough stock, and the rollback below un-sells whatever was claimed.
+                $keys = KeyClaimer::claim($pdo, $offerId, $quantity, $token);
 
                 if (count($keys) < $quantity) {
                     throw new CheckoutException('out_of_stock', 'Not enough keys left for one of your items', 409,
                         ['offerId' => $offerId, 'requested' => $quantity, 'available' => count($keys)]);
                 }
 
-                $ids = array_map(static fn (array $k) => (int) $k['id'], $keys);
-                $pdo->prepare(
-                    "UPDATE `keys` SET status = 'sold', sold_at = NOW()
-                     WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')'
-                )->execute($ids);
-
-                foreach ($ids as $keyId) {
-                    $lines[] = ['offerId' => $offerId, 'keyId' => $keyId, 'price' => $price];
+                foreach ($keys as $key) {
+                    $lines[] = ['offerId' => $offerId, 'keyId' => $key['id'], 'price' => $price];
                 }
                 $total += $price * $quantity;
             }
@@ -131,6 +118,17 @@ final class CheckoutController
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
+            }
+            // Two buyers racing for the same keys can make the database abort one of them
+            // (deadlock, lock timeout, or TiDB's write conflict). Nothing was sold to that buyer,
+            // so tell them to retry instead of showing a server error.
+            // Known limit of the simulated payment: a real gateway would need an idempotency key
+            // here, because a failure after the charge but before the commit must not double-charge.
+            if ($e instanceof \PDOException && in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213, 9007, 8022, 8028], true)) {
+                return Http::json($response, [
+                    'error' => 'Many people are buying right now. Please try again.',
+                    'code'  => 'busy',
+                ], 409);
             }
             throw $e;
         }

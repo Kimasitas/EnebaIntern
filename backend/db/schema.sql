@@ -51,8 +51,10 @@ CREATE TABLE `keys` (
     key_value  VARCHAR(255) NOT NULL,
     status     ENUM('available', 'sold') NOT NULL DEFAULT 'available',
     sold_at    TIMESTAMP NULL,
+    claim_token CHAR(32) NULL,   -- stamped by the checkout that claimed this key (see KeyClaimer)
     -- MySQL has no partial indexes; (offer_id, status) lets the claim query seek straight to available rows.
     INDEX keys_offer_status_idx (offer_id, status),
+    INDEX keys_claim_idx (claim_token),
     FOREIGN KEY (offer_id) REFERENCES offers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
