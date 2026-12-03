@@ -27,8 +27,8 @@ CREATE TABLE products (
     created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX products_platform_idx (platform),
     INDEX products_region_idx (region),
-    INDEX products_sales_idx (sales_count),
-    FULLTEXT INDEX products_name_ft (name)     -- word / prefix matching; typos are handled in PHP
+    INDEX products_sales_idx (sales_count)
+    -- No FULLTEXT index: search is done in PHP (see src/Search/Scorer.php), which handles typos.
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- One seller's listing of one product.

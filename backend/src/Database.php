@@ -30,6 +30,10 @@ final class Database
         // Local MySQL leaves it unset and connects as before.
         $ca = $_ENV['DB_SSL_CA'] ?? getenv('DB_SSL_CA') ?: '';
         if ($ca !== '') {
+            // A relative path (e.g. certs/isrgrootx1.pem) means "inside backend/", wherever PHP was started.
+            if (!preg_match('~^([A-Za-z]:[\\\\/]|[\\\\/])~', $ca)) {
+                $ca = dirname(__DIR__) . DIRECTORY_SEPARATOR . $ca;
+            }
             // PHP 8.4+ moved the constant to Pdo\Mysql; the old name is deprecated from 8.5.
             $sslCa = defined('Pdo\Mysql::ATTR_SSL_CA') ? constant('Pdo\Mysql::ATTR_SSL_CA') : PDO::MYSQL_ATTR_SSL_CA;
             $options[$sslCa] = $ca;
