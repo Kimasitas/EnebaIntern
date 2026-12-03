@@ -19,16 +19,23 @@ final class Database
     /** A brand-new, separate connection (used by tests that need two buyers at once). */
     public static function newConnection(): PDO
     {
-        return new PDO(
-            self::dsnFromEnv(),
-            self::envUser(),
-            self::envPass(),
-            [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]
-        );
+        $options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ];
+
+        // Hosted databases (TiDB Cloud, Aiven...) refuse unencrypted connections. Setting
+        // DB_SSL_CA to a CA bundle file turns on TLS and verifies the server's certificate.
+        // Local MySQL leaves it unset and connects as before.
+        $ca = $_ENV['DB_SSL_CA'] ?? getenv('DB_SSL_CA') ?: '';
+        if ($ca !== '') {
+            // PHP 8.4+ moved the constant to Pdo\Mysql; the old name is deprecated from 8.5.
+            $sslCa = defined('Pdo\Mysql::ATTR_SSL_CA') ? constant('Pdo\Mysql::ATTR_SSL_CA') : PDO::MYSQL_ATTR_SSL_CA;
+            $options[$sslCa] = $ca;
+        }
+
+        return new PDO(self::dsnFromEnv(), self::envUser(), self::envPass(), $options);
     }
 
     // Managed MySQL providers hand out one URL:
