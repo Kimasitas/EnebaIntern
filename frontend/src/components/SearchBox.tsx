@@ -33,6 +33,7 @@ export default function SearchBox() {
   const [items, setItems] = useState<Card[]>([]);
   const debounced = useDebounced(text, 250);
   const [active, setActive] = useState(-1);
+  const [open, setOpen] = useState(false);
   
   useEffect(() => {
     const q = params.get('q') ?? '';
@@ -64,13 +65,15 @@ export default function SearchBox() {
     e.preventDefault();
     const q = text.trim();
     navigate(q ? `/store?q=${encodeURIComponent(q)}` : '/store');
+    setOpen(false);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (items.length === 0) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % items.length); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); if (active <= 0) setActive(items.length -1); else setActive(active - 1); }
-    else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); navigate(`/p/` + items[active].slug); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % items.length); setOpen(true); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (active <= 0) setActive(items.length -1); else setActive(active - 1); setOpen(true); }
+    else if (e.key === 'Enter' && active >= 0 && open) { e.preventDefault(); navigate(`/p/` + items[active].slug); setOpen(false); }
+    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
   }
   
   return (
@@ -79,18 +82,20 @@ export default function SearchBox() {
       <input
         type="search"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { setText(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
         onKeyDown= {onKeyDown}
+        onBlur={() => setOpen(false)}
         placeholder="Search for games, gift cards and more"
         aria-label="Search products"
       />
-      {items.length > 0 && (
-      <ul className="suggestions" role="listbox">
+      {open && items.length > 0 && (
+      <ul className="suggestions" role="listbox" onMouseDown={(e) => e.preventDefault()}>
         {items.map((item, i) => (
           <li key={item.id} role="option" aria-selected={i === active}>
-            <Link to={`/p/${item.slug}`}>
-            <span className="suggestion-name">{item.name}</span>
-            <span className="suggestion-meta">{item.platform} . {formatCents(item.priceCents)}</span>
+            <Link to={`/p/${item.slug}`} onClick={() => setOpen(false)}>
+              <span className="suggestion-name">{item.name}</span>
+              <span className="suggestion-meta">{item.platform} . {formatCents(item.priceCents)}</span>
             </Link>
           </li>
         ))}
