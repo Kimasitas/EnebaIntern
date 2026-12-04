@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SearchIcon } from './Icons';
+import type { ProductCard as Card } from '../lib/types';
+import { api } from '../lib/api';
 
 /**
  * The search field in the header, available on every page.
@@ -13,6 +15,20 @@ export default function SearchBox() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
+  const [items, setItems] = useState<Card[]>([]);
+  
+  useEffect(() => {
+    const q = params.get('q') ?? '';
+    setText(q);
+  }, [params]);
+
+  useEffect(() => {
+    if (text.trim().length >= 2) {
+      api<{ items: Card[] }>(`/api/search?q=${encodeURIComponent(text.trim())}&limit=6`)
+    } else {
+      const controller = new AbortController();
+    }
+  }, [text]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
