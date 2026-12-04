@@ -97,6 +97,7 @@ against the name's words:
 - **Adjacent transposition counts as one edit** (`rnig` -> `ring`), handled as a special case rather than
   implementing full Damerau-Levenshtein. Non-adjacent swaps still cost 2, which is a deliberate choice: they are not
   plausible typing slips.
+- A query word that is the **beginning** of a name word matches with score 0, so typing `eld` finds *Elden Ring* as you type.
 - **Every** query word must match, and the score is the sum of each word's best distance, so lower is better.
 - The scorer returns `null` for "not a match", which is different from a perfect score of 0.
 
