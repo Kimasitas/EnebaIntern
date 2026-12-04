@@ -197,7 +197,7 @@ test can fail: with a deliberately broken claim it reports duplicates.
 This was built as a pairing between me and Claude, and the full conversation is included with the submission.
 The split was: Claude wrote boilerplate (scaffolding, routes, CSS, the page layouts) and reviewed my work;
 I wrote and can explain the technical cores. Those are the search scorer (`Scorer.php`, including the transposition special case),
-the seller-offers SQL on the product page, and the live-search dropdown (`SearchBox.tsx`: debounce, request
+the setup of the live DB's, and the live-search dropdown (`SearchBox.tsx`: debounce, request
 cancellation, keyboard navigation). The checkout design came from my requirements (check availability, hold the keys,
 cancel the whole order if one item fails, charge before delivering); Claude implemented it and we
 verified it with tests on two database engines.
