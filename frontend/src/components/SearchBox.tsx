@@ -13,11 +13,24 @@ import { Link } from 'react-router-dom';
  * TODO (together): the live suggestions dropdown - debounce the typing, call /api/search?q=...&limit=6,
  * cancel the previous request when a new key is pressed, and handle keyboard up/down/enter.
  */
+
+function useDebounced<T>(value: T, ms:number): T {
+  const [debounced, setDebounced] = useState(value);
+
+  useEffect(() => {
+    const handler = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(handler);
+}, [value, ms]);
+
+  return debounced;
+}
+
 export default function SearchBox() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
   const [items, setItems] = useState<Card[]>([]);
+  const debounced = useDebounced(text, 250);
   
   useEffect(() => {
     const q = params.get('q') ?? '';
@@ -27,15 +40,15 @@ export default function SearchBox() {
   useEffect(() => {
     const controller = new AbortController();
 
-    if (text.trim().length >= 2) {
+    if (debounced.trim().length >= 2) {
       api<{ items: Card[] }>(
-        `/api/search?q=${encodeURIComponent(text.trim())}&limit=6`,
+        `/api/search?q=${encodeURIComponent(debounced.trim())}&limit=6`,
       { signal: controller.signal }).then(r => setItems(r.items)).catch(() => { if (!controller.signal.aborted) setItems([]); });
     } else {
       setItems([]);
     }
     return () => controller.abort();
-  }, [text]);
+  }, [debounced]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
