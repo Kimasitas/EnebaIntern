@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SearchIcon } from './Icons';
 import type { ProductCard as Card } from '../lib/types';
 import { api } from '../lib/api';
+import { formatCents } from '../lib/money';
+import { Link } from 'react-router-dom';
 
 /**
  * The search field in the header, available on every page.
@@ -23,11 +25,16 @@ export default function SearchBox() {
   }, [params]);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     if (text.trim().length >= 2) {
-      api<{ items: Card[] }>(`/api/search?q=${encodeURIComponent(text.trim())}&limit=6`)
+      api<{ items: Card[] }>(
+        `/api/search?q=${encodeURIComponent(text.trim())}&limit=6`,
+      { signal: controller.signal }).then(r => setItems(r.items)).catch(() => { if (!controller.signal.aborted) setItems([]); });
     } else {
-      const controller = new AbortController();
+      setItems([]);
     }
+    return () => controller.abort();
   }, [text]);
 
   function submit(e: FormEvent) {
@@ -46,6 +53,18 @@ export default function SearchBox() {
         placeholder="Search for games, gift cards and more"
         aria-label="Search products"
       />
+      {items.length > 0 && (
+      <ul className="suggestions" role="listbox">
+        {items.map((item) => (
+          <li key={item.id} role="option">
+            <Link to={`/p/${item.slug}`}>
+            <span className="suggestion-name">{item.name}</span>
+            <span className="suggestion-meta">{item.platform} . {formatCents(item.priceCents)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      )}
     </form>
   );
 }
