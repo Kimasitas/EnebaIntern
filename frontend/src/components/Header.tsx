@@ -1,10 +1,22 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext';
 import { useCart } from '../state/CartContext';
 import { CartIcon, UserIcon } from './Icons';
 import SearchBox from './SearchBox';
 
+/** A nav link is highlighted by what the store URL currently shows, not just by its path. */
+function storeTab(pathname: string, search: string): 'deals' | 'newest' | 'popular' | 'all' | null {
+  if (pathname !== '/store') return null;
+  const p = new URLSearchParams(search);
+  if (p.get('deals')) return 'deals';
+  if (p.get('sort') === 'newest') return 'newest';
+  if (p.get('sort') === 'popular') return 'popular';
+  return 'all';
+}
+
 export default function Header() {
+  const { pathname, search } = useLocation();
+  const tab = storeTab(pathname, search);
   const { user, logout } = useAuth();
   const { count } = useCart();
   const navigate = useNavigate();
@@ -42,10 +54,10 @@ export default function Header() {
 
       <nav className="nav-bar" aria-label="Main">
         <div className="container">
-          <NavLink to="/store" end>All games</NavLink>
-          <NavLink to="/store?deals=1">Deals</NavLink>
-          <NavLink to="/store?sort=newest">New arrivals</NavLink>
-          <NavLink to="/store?sort=popular">Best sellers</NavLink>
+          <Link to="/store" className={tab === 'all' ? 'active' : ''}>All games</Link>
+          <Link to="/store?deals=1" className={tab === 'deals' ? 'active' : ''}>Deals</Link>
+          <Link to="/store?sort=newest" className={tab === 'newest' ? 'active' : ''}>New arrivals</Link>
+          <Link to="/store?sort=popular" className={tab === 'popular' ? 'active' : ''}>Best sellers</Link>
         </div>
       </nav>
     </header>

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import RequireAuth from './components/RequireAuth';
 import Home from './pages/Home';
+import Store from './pages/Store';
 import Stub from './pages/Stub';
 
 export default function App() {
@@ -9,7 +10,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="store" element={<Stub title="Store" />} />
+        <Route path="store" element={<Store />} />
         <Route path="p/:slug" element={<Stub title="Product" />} />
         <Route path="cart" element={<Stub title="Cart" />} />
         <Route path="login" element={<Stub title="Sign in" />} />

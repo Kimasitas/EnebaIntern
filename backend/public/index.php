@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\CheckoutController;
+use App\Controllers\FiltersController;
 use App\Controllers\HomeController;
 use App\Controllers\OrderController;
 use App\Controllers\ProductController;
@@ -52,6 +53,7 @@ $app->options('/{routes:.+}', fn ($request, $response) => $response);
 
 $app->get('/api/products', [ProductController::class, 'list']);
 $app->get('/api/products/{slug}', [ProductController::class, 'show']);
+$app->get('/api/filters', [FiltersController::class, 'index']);
 $app->get('/api/search', [SearchController::class, 'search']);
 
 $app->post('/api/auth/register', [AuthController::class, 'register']);

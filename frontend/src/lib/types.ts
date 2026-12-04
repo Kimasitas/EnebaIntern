@@ -79,3 +79,15 @@ export interface User {
   id: number;
   email: string;
 }
+
+export interface FacetValue {
+  name: string;
+  count: number;
+}
+
+export interface Filters {
+  platforms: FacetValue[];
+  regions: FacetValue[];
+  minPriceCents: number;
+  maxPriceCents: number;
+}
