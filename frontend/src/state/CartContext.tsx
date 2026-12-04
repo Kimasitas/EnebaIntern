@@ -19,6 +19,7 @@ interface CartValue {
   setQuantity: (offerId: number, quantity: number) => void;
   remove: (offerId: number) => void;
   clear: () => void;
+  replace: (items: CartItem[]) => void;   // used by the cart page to re-sync prices and stock with the server
 }
 
 const STORAGE_KEY = 'keystone.cart';
@@ -67,6 +68,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       ),
     remove: (offerId) => setItems((cur) => cur.filter((i) => i.offerId !== offerId)),
     clear: () => setItems([]),
+    replace: (next) => setItems(next),
   }), [items]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
