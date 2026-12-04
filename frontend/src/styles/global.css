@@ -396,3 +396,18 @@ code { padding: 1px 6px; background: var(--bg-dark); border-radius: var(--radius
   .cart-row, .order-row, .key-row { grid-template-columns: 1fr 1fr; }
   .cart-line { text-align: left; }
 }
+
+/* ---------- Search suggestions dropdown (markup is written in SearchBox.tsx) ---------- */
+.suggestions {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
+  margin: 0; padding: 0; list-style: none;
+  background: var(--bg-card); border: 2px solid #fff; border-top: 0;
+}
+.suggestions li a, .suggestions li .suggestion-empty {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px;
+}
+.suggestions li[aria-selected='true'] a, .suggestions li a:hover { background: var(--bg-raised); }
+.suggestion-name { font-weight: 700; }
+.suggestion-meta { color: var(--text-muted); font-size: 13px; white-space: nowrap; }
+.suggestion-empty { color: var(--text-muted); }
