@@ -130,7 +130,7 @@ same there (two buyers got the same keys), so it was replaced with the portable 
 - **SQL injection:** every value is a bound parameter. `ORDER BY` cannot be parameterised, so the `sort` query value is only
   ever used as a *key into a whitelist* of fixed SQL fragments, never put into SQL.
 - **Auth:** passwords are hashed (`password_hash`); the JWT is signed HS256 with a secret of at least 32 characters
-  (the app refuses to start with a short one), expires after 7 days, and the user id always comes from the verified
+  (a shorter or missing secret makes token signing fail loudly instead of silently weakening security), expires after 7 days, and the user id always comes from the verified
   token, never from the request body. Login does constant-work verification so response time doesn't reveal which emails exist.
 - Someone else's order returns the same 404 as one that doesn't exist, so order ids can't be probed.
 - The card number is only inspected by the simulated gateway and is never stored or logged.
