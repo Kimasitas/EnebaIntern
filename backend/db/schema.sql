@@ -1,5 +1,5 @@
 -- Marketplace schema (MySQL 8+). Prices are integer cents to avoid float rounding.
--- InnoDB + utf8mb4 so foreign keys, transactions and row locks (SKIP LOCKED) work.
+-- InnoDB + utf8mb4 so foreign keys, transactions and atomic UPDATEs work.
 
 CREATE TABLE users (
     id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
