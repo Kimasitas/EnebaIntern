@@ -39,7 +39,14 @@ final class Database
             $options[$sslCa] = $ca;
         }
 
-        return new PDO(self::dsnFromEnv(), self::envUser(), self::envPass(), $options);
+        $pdo = new PDO(self::dsnFromEnv(), self::envUser(), self::envPass(), $options);
+
+        // Every host has its own default time zone (local MySQL stored Vilnius time, TiDB Cloud stores UTC),
+        // so timestamps would silently disagree between environments. Pin the session to UTC; the API
+        // sends ISO-8601 times ending in Z, and the browser shows them in the visitor's own zone.
+        $pdo->exec("SET time_zone = '+00:00'");
+
+        return $pdo;
     }
 
     // Managed MySQL providers hand out one URL:

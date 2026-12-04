@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Database;
+use App\Search\Scorer;
 use PDO;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -17,6 +18,7 @@ final class ProductController
      */
     private const SORTS = [
         'popular'    => 'p.sales_count DESC, p.id ASC',
+        'relevance'  => 'p.sales_count DESC, p.id ASC',   // SQL order for ties; PHP then orders by match score
         'price_asc'  => 'm.min_price ASC, p.id ASC',
         'price_desc' => 'm.min_price DESC, p.id ASC',
         'newest'     => 'p.created_at DESC, p.id DESC',
@@ -49,14 +51,28 @@ final class ProductController
         WHERE t.rn = 1
     SQL;
 
-    /** GET /api/products?platform=PC,Xbox&region=Europe&min_price=10&max_price=40&sort=price_asc&page=1 */
+    private const CARD_COLUMNS =
+        'SELECT p.id, p.slug, p.name, p.platform, p.region, p.cover_url,
+                m.min_price, m.offer_count, m.original_price ';
+
+    /**
+     * GET /api/products?q=elden rnig&platform=PC,Xbox&region=Europe&min_price=10&max_price=40
+     *                  &deals=1&sort=price_asc&page=1&per_page=24
+     *
+     * `q` is a typo-tolerant text search, combinable with every filter. With `q` the default
+     * sort is `relevance`; without it, `popular`.
+     */
     public function list(Request $request, Response $response): Response
     {
         $q = $request->getQueryParams();
 
         [$where, $params] = $this->buildFilters($q);
 
-        $sortKey = (string) ($q['sort'] ?? 'popular');
+        // One character is ignored, same minimum as /api/search.
+        $text    = trim((string) ($q['q'] ?? ''));
+        $hasText = mb_strlen($text) >= 2;
+
+        $sortKey = (string) ($q['sort'] ?? ($hasText ? 'relevance' : 'popular'));
         $orderBy = self::SORTS[$sortKey] ?? self::SORTS['popular'];
 
         $page    = max(1, (int) ($q['page'] ?? 1));
@@ -65,15 +81,15 @@ final class ProductController
         $from = 'FROM products p JOIN (' . self::PRICE_SUBQUERY . ') m ON m.product_id = p.id ' . $where;
         $pdo  = Database::pdo();
 
+        if ($hasText) {
+            return $this->listMatching($response, $pdo, $from, $params, $orderBy, $sortKey === 'relevance', $text, $page, $perPage);
+        }
+
         $count = $pdo->prepare('SELECT COUNT(*) ' . $from);
         $count->execute($params);
         $total = (int) $count->fetchColumn();
 
-        $stmt = $pdo->prepare(
-            'SELECT p.id, p.slug, p.name, p.platform, p.region, p.cover_url,
-                    m.min_price, m.offer_count, m.original_price ' .
-            $from . ' ORDER BY ' . $orderBy . ' LIMIT :limit OFFSET :offset'
-        );
+        $stmt = $pdo->prepare(self::CARD_COLUMNS . $from . ' ORDER BY ' . $orderBy . ' LIMIT :limit OFFSET :offset');
         foreach ($params as $name => $value) {
             $stmt->bindValue($name, $value);
         }
@@ -81,15 +97,55 @@ final class ProductController
         $stmt->bindValue(':offset', ($page - 1) * $perPage, PDO::PARAM_INT);
         $stmt->execute();
 
-        $items = array_map([self::class, 'toCard'], $stmt->fetchAll());
+        return $this->json($response, $this->pageOf(array_map([self::class, 'toCard'], $stmt->fetchAll()), $total, $page, $perPage));
+    }
 
-        return $this->json($response, [
+    /**
+     * The `q` case. SQL applies the filters and the chosen sort; the typo-tolerant Scorer (PHP)
+     * decides which names match, so pagination happens here, after matching, not in SQL.
+     * Same scale trade-off as SearchController: fine for thousands of products; beyond that this
+     * moves to a search engine.
+     */
+    private function listMatching(
+        Response $response, PDO $pdo, string $from, array $params, string $orderBy,
+        bool $byRelevance, string $text, int $page, int $perPage
+    ): Response {
+        $stmt = $pdo->prepare(self::CARD_COLUMNS . $from . ' ORDER BY ' . $orderBy);
+        foreach ($params as $name => $value) {
+            $stmt->bindValue($name, $value);
+        }
+        $stmt->execute();
+
+        $matches = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $score = Scorer::score($text, $row['name']);
+            if ($score !== null) {
+                $matches[] = ['score' => $score, 'row' => $row];
+            }
+        }
+
+        if ($byRelevance) {
+            // usort is stable (PHP 8+): equal scores keep SQL's order, which for `relevance` is popularity.
+            usort($matches, static fn (array $a, array $b) => $a['score'] <=> $b['score']);
+        }
+
+        $total = count($matches);
+        $slice = array_slice($matches, ($page - 1) * $perPage, $perPage);
+
+        return $this->json($response, $this->pageOf(
+            array_map(static fn (array $m) => self::toCard($m['row']), $slice), $total, $page, $perPage
+        ));
+    }
+
+    private function pageOf(array $items, int $total, int $page, int $perPage): array
+    {
+        return [
             'items'      => $items,
             'total'      => $total,
             'page'       => $page,
             'perPage'    => $perPage,
             'totalPages' => (int) ceil($total / $perPage),
-        ]);
+        ];
     }
 
     /** The in-stock offers of one product, cheapest first (an offer with 0 unsold keys drops out of the join). */

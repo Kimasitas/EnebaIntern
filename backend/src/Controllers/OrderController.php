@@ -28,7 +28,7 @@ final class OrderController
         $orders = array_map(static fn (array $r) => [
             'id'         => (int) $r['id'],
             'totalCents' => (int) $r['total_cents'],
-            'createdAt'  => $r['created_at'],
+            'createdAt'  => self::iso($r['created_at']),
             'itemCount'  => (int) $r['item_count'],
         ], $stmt->fetchAll());
 
@@ -45,6 +45,12 @@ final class OrderController
             return Http::json($response, ['error' => 'Order not found'], 404);
         }
         return Http::json($response, ['order' => $order]);
+    }
+
+    /** '2026-12-03 23:31:26' (UTC, as stored) -> '2026-12-03T23:31:26Z', which JavaScript parses unambiguously. */
+    private static function iso(string $dbTime): string
+    {
+        return str_replace(' ', 'T', $dbTime) . 'Z';
     }
 
     /** Loads an order only if it belongs to $userId. Also used by checkout to build its response. */
@@ -73,7 +79,7 @@ final class OrderController
         return [
             'id'         => (int) $order['id'],
             'totalCents' => (int) $order['total_cents'],
-            'createdAt'  => $order['created_at'],
+            'createdAt'  => self::iso($order['created_at']),
             'items'      => array_map(static fn (array $r) => [
                 'productSlug' => $r['slug'],
                 'productName' => $r['name'],
