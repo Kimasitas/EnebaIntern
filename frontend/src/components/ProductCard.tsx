@@ -1,13 +1,7 @@
 import { Link } from 'react-router-dom';
 import { discountPercent, formatCents } from '../lib/money';
+import { coverStyle } from '../lib/cover';
 import type { ProductCard as Card } from '../lib/types';
-
-/** The seed data has no cover images, so each product gets a stable gradient derived from its name. */
-function coverStyle(name: string): React.CSSProperties {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return { background: `linear-gradient(145deg, hsl(${h} 70% 42%), hsl(${(h + 50) % 360} 65% 22%))` };
-}
 
 export default function ProductCard({ product: p }: { product: Card }) {
   const off = discountPercent(p.priceCents, p.originalCents);
